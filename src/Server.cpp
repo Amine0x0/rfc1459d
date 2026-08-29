@@ -2,6 +2,7 @@
 #include "../includes/Tooling.hpp"
 
 Server::Server() {
+    PrintAsciiBanner();
     this->_metadata.start_time = std::time(NULL);
     this->_metadata.port = 6667;
     this->_metadata._active_connections = 0;

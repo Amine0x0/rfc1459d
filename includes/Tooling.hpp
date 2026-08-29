@@ -23,4 +23,7 @@ namespace tooling {
     void PrettyLog(const LogType type, const std::string& msg);
 }
 
+std::string getCurrentTimestamp();
+void PrintAsciiBanner();
+
 #endif
