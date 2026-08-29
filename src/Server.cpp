@@ -1,7 +1,11 @@
 #include "../includes/Server.hpp"
 #include "../includes/Tooling.hpp"
 
-Server::Server(){
+Server::Server() {
+    this->_metadata.start_time = std::time(NULL);
+    this->_metadata.port = 6667;
+    this->_metadata._active_connections = 0;
+    this->_metadata._servername = "DebugServer";
     ServerLog(Server::INIT_MSG);
 }
 
@@ -33,11 +37,7 @@ void Server::ServerLog(const Server::ServerMsg msg){
 }
 
 Server::Metadata Server::run(){
-    this->_metadata.port = __server_port;
-    this->_metadata.uptime = 0;
-    this->_metadata._active_connections = 0;
-    this->_metadata._servername = __ServerName;
-
+    this->_metadata._active_connections = this->_sessions.size();
     ServerLog(Server::RUNNING_MSG);
     return this->_metadata;
 }
@@ -48,16 +48,30 @@ void Server::QuitServerDump() const{
     return ;
 }
 
-void Server::ServerStatsDbg() const{
-    tooling::PrettyLog(LOG_DEV,"[DEV]---Server Stat Dump---");
-    std::stringstream ss1, ss2, ss3;
+void Server::ServerStatsDbg() const {
+    time_t current_uptime = std::time(NULL) - this->_metadata.start_time;
+
+    std::tm* timeinfo = std::localtime(&this->_metadata.start_time);
+    
+    std::string time_str = std::asctime(timeinfo);
+    
+    if (!time_str.empty() && time_str[time_str.length() - 1] == '\n') {
+        time_str.erase(time_str.length() - 1);
+    }
+
+    tooling::PrettyLog(LOG_DEV, "[DEV] --- Server Stat Dump ---");
+    
+    std::stringstream ss1, ss2, ss3, ss4, ss5;
     ss1 << "port: " << this->_metadata.port;
+    ss2 << "server started at: " << time_str;
+    ss3 << "uptime: " << current_uptime << " seconds";
+    ss4 << "active connections: " << this->_metadata._active_connections;
+    ss5 << "server name: " << this->_metadata._servername;
+
     tooling::PrettyLog(LOG_DEV, ss1.str());
-    ss2 << "uptime: " << this->_metadata.uptime;
     tooling::PrettyLog(LOG_DEV, ss2.str());
-    ss3 << "active connections: " << this->_metadata._active_connections;
     tooling::PrettyLog(LOG_DEV, ss3.str());
-    tooling::PrettyLog(LOG_DEV, "server name: " + this->_metadata._servername);
-    return ;
+    tooling::PrettyLog(LOG_DEV, ss4.str());
+    tooling::PrettyLog(LOG_DEV, ss5.str());
 }
 #endif

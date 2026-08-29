@@ -6,6 +6,7 @@
 #include <vector>
 #include <map>
 #include <sstream>
+#include <ctime>
 #include <poll.h>
 #include "../includes/Tooling.hpp"
 #include "../includes/Session.hpp"
@@ -22,7 +23,8 @@ class Server{
 
         struct Metadata{
             size_t _active_connections;
-            size_t uptime;
+            time_t start_time; 
+            time_t uptime;
             std::string _servername;
             int port;
         };
