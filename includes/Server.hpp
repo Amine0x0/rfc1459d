@@ -45,6 +45,9 @@ class Server{
         bool setupPoll();
         bool runFunctionPool();
 
+        void handleNewConnection();
+        void handleClientData(size_t &i);
+
     public:
         Server();
         ~Server();

@@ -131,41 +131,10 @@ Server::Metadata Server::run(){
 
         for (size_t i = 0; i < this->_fds.size(); ++i) {
             if (this->_fds[i].revents & POLLIN) {
-                
                 if (this->_fds[i].fd == this->_listen_fd) {
-                    struct sockaddr_in client_addr;
-                    socklen_t client_len = sizeof(client_addr);
-                    int client_fd = accept(this->_listen_fd, (struct sockaddr*)&client_addr, &client_len);
-                    
-                    if (client_fd >= 0) {
-                        fcntl(client_fd, F_SETFL, O_NONBLOCK);
-                        
-                        struct pollfd client_pfd;
-                        client_pfd.fd = client_fd;
-                        client_pfd.events = POLLIN;
-                        client_pfd.revents = 0;
-                        this->_fds.push_back(client_pfd);
-                        
-                        this->_sessions[client_fd] = Session();
-                        tooling::PrettyLog(LOG_SUCCESS, "[IRC] New client connected.");
-                    }
-                } 
-                else {
-                    int client_fd = this->_fds[i].fd;
-                    char buffer[512]; //idk how much i should receive
-                    
-                    int bytes_read = recv(client_fd, buffer, sizeof(buffer) - 1, 0);
-
-                    if (bytes_read <= 0) {
-                        close(client_fd);
-                        this->_sessions.erase(client_fd);
-                        this->_fds.erase(this->_fds.begin() + i);
-                        --i;
-                        tooling::PrettyLog(LOG_INFO, "[IRC] Client disconnected.");
-                    } else {
-                        buffer[bytes_read] = '\0';
-                        // parsing of the irc i guess???
-                    }
+                    handleNewConnection();
+                } else {
+                    handleClientData(i);
                 }
             }
         }
@@ -173,6 +142,43 @@ Server::Metadata Server::run(){
 
     this->_metadata._active_connections = this->_sessions.size();
     return this->_metadata;
+}
+
+void Server::handleNewConnection() {
+    struct sockaddr_in client_addr;
+    socklen_t client_len = sizeof(client_addr);
+    int client_fd = accept(this->_listen_fd, (struct sockaddr*)&client_addr, &client_len);
+    
+    if (client_fd >= 0) {
+        fcntl(client_fd, F_SETFL, O_NONBLOCK);
+        
+        struct pollfd client_pfd;
+        client_pfd.fd = client_fd;
+        client_pfd.events = POLLIN;
+        client_pfd.revents = 0;
+        this->_fds.push_back(client_pfd);
+        
+        this->_sessions[client_fd] = Session();
+        tooling::PrettyLog(LOG_SUCCESS, "[IRC] New client connected.");
+    }
+}
+
+void Server::handleClientData(size_t &i) {
+    int client_fd = this->_fds[i].fd;
+    char buffer[512]; //idk how much i should receive
+    
+    int bytes_read = recv(client_fd, buffer, sizeof(buffer) - 1, 0);
+
+    if (bytes_read <= 0) {
+        close(client_fd);
+        this->_sessions.erase(client_fd);
+        this->_fds.erase(this->_fds.begin() + i);
+        --i;
+        tooling::PrettyLog(LOG_INFO, "[IRC] Client disconnected.");
+    } else {
+        buffer[bytes_read] = '\0';
+        // parsing of the irc i guess???
+    }
 }
 
 #if DEV_MODE
