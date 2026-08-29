@@ -37,20 +37,27 @@ Server::~Server(){
 }
 
 bool Server::setupSocket() {
+    tooling::PrettyLog(LOG_INFO, "setting up socket with [AF_INET] [SOCK_STREAM]...");
     this->_listen_fd = socket(AF_INET, SOCK_STREAM, 0);
     return (this->_listen_fd >= 0);
 }
 
 bool Server::setupSocketOptions() {
+    tooling::PrettyLog(LOG_INFO, "setting up socket options [opt = 1]");
     int opt = 1;
     return (setsockopt(this->_listen_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) == 0);
 }
 
 bool Server::setupNonBlocking() {
+    tooling::PrettyLog(LOG_INFO, "enabling NonBlocking");
     return (fcntl(this->_listen_fd, F_SETFL, O_NONBLOCK) >= 0);
 }
 
 bool Server::setupBind() {
+    std::stringstream ss;
+    ss << "binding port " << this->_metadata.port;
+    tooling::PrettyLog(LOG_INFO, ss.str());
+    
     struct sockaddr_in address;
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = INADDR_ANY;
@@ -60,10 +67,12 @@ bool Server::setupBind() {
 }
 
 bool Server::setupListen() {
+    tooling::PrettyLog(LOG_INFO, "calling listen() syscall");
     return (listen(this->_listen_fd, SOMAXCONN) >= 0);
 }
 
 bool Server::setupPoll() {
+    tooling::PrettyLog(LOG_INFO, "setting up Poll");
     struct pollfd pfd;
     pfd.fd = this->_listen_fd;
     pfd.events = POLLIN;
@@ -73,6 +82,7 @@ bool Server::setupPoll() {
 }
 
 bool Server::runFunctionPool() {
+    tooling::PrettyLog(LOG_INFO, "running function pool");
     for (std::vector<ServerRoutine>::iterator it = _function_pool.begin(); it != _function_pool.end(); ++it) {
         if (!(this->**it)()) {
             return false;
@@ -137,7 +147,7 @@ Server::Metadata Server::run(){
                         this->_fds.push_back(client_pfd);
                         
                         this->_sessions[client_fd] = Session();
-                        tooling::PrettyLog(LOG_INFO, "[IRC] New client connected.");
+                        tooling::PrettyLog(LOG_SUCCESS, "[IRC] New client connected.");
                     }
                 } 
                 else {
