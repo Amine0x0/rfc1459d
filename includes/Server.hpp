@@ -34,6 +34,17 @@ class Server{
         std::vector<struct pollfd> _fds;
         std::map<int, Session> _sessions;
 
+        typedef bool (Server::*ServerRoutine)();
+        std::vector<ServerRoutine> _function_pool;
+
+        bool setupSocket();
+        bool setupSocketOptions();
+        bool setupNonBlocking();
+        bool setupBind();
+        bool setupListen();
+        bool setupPoll();
+        bool runFunctionPool();
+
     public:
         Server();
         ~Server();
