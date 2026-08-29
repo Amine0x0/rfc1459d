@@ -32,20 +32,32 @@ void Server::ServerLog(const Server::ServerMsg msg){
     }
 }
 
-Server::State Server::run(){
-    State s;
+Server::Metadata Server::run(){
+    this->_metadata.port = __server_port;
+    this->_metadata.uptime = 0;
+    this->_metadata._active_connections = 0;
+    this->_metadata._servername = __ServerName;
+
     ServerLog(Server::RUNNING_MSG);
-    return s;
+    return this->_metadata;
 }
 
 #if DEV_MODE
 void Server::QuitServerDump() const{
-    std::cout << "[DEV]---dumping Server State before leaving---" << std::endl;
-    return;
+    tooling::PrettyLog(LOG_DEV,"[DEV]---dumping Server State before leaving---");
+    return ;
 }
 
 void Server::ServerStatsDbg() const{
-    std::cout << "[DEV]---Server Stat Dump---" << std::endl;
+    tooling::PrettyLog(LOG_DEV,"[DEV]---Server Stat Dump---");
+    std::stringstream ss1, ss2, ss3;
+    ss1 << "port: " << this->_metadata.port;
+    tooling::PrettyLog(LOG_DEV, ss1.str());
+    ss2 << "uptime: " << this->_metadata.uptime;
+    tooling::PrettyLog(LOG_DEV, ss2.str());
+    ss3 << "active connections: " << this->_metadata._active_connections;
+    tooling::PrettyLog(LOG_DEV, ss3.str());
+    tooling::PrettyLog(LOG_DEV, "server name: " + this->_metadata._servername);
     return ;
 }
 #endif

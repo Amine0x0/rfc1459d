@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <sstream>
 #include <poll.h>
 #include "../includes/Tooling.hpp"
 #include "../includes/Session.hpp"
@@ -19,11 +20,15 @@ class Server{
             RUNNING_MSG,
         };
 
-        struct State{
-
+        struct Metadata{
+            size_t _active_connections;
+            size_t uptime;
+            std::string _servername;
+            int port;
         };
 
         int _listen_fd;
+        Metadata _metadata;
         std::vector<struct pollfd> _fds;
         std::map<int, Session> _sessions;
 
@@ -37,7 +42,7 @@ class Server{
             void QuitServerDump() const;
         #endif
 
-        State run();
+        Metadata run();
 };
 
 #endif

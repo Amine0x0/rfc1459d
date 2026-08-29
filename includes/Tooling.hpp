@@ -9,12 +9,14 @@ struct Color {
     static const char* const red;
     static const char* const green;
     static const char* const yellow;
+    static const char* const purple;
 };
 
 enum LogType {
     LOG_ERROR,  
     LOG_INFO,   
-    LOG_SUCCESS
+    LOG_SUCCESS,
+    LOG_DEV,
 };
 
 namespace tooling {
