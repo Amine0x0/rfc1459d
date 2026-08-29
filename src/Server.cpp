@@ -165,7 +165,7 @@ void Server::handleNewConnection() {
 
 void Server::handleClientData(size_t &i) {
     int client_fd = this->_fds[i].fd;
-    char buffer[512]; //idk how much i should receive
+    char buffer[512];
     
     int bytes_read = recv(client_fd, buffer, sizeof(buffer) - 1, 0);
 
@@ -177,7 +177,84 @@ void Server::handleClientData(size_t &i) {
         tooling::PrettyLog(LOG_INFO, "[IRC] Client disconnected.");
     } else {
         buffer[bytes_read] = '\0';
-        // parsing of the irc i guess???
+        
+        Session& session = this->_sessions[client_fd];
+        session.appendBuffer(buffer);
+
+        std::string& raw_buff = session.getBuffer();
+        size_t pos;
+        while ((pos = raw_buff.find("\r\n")) != std::string::npos) {
+            std::string line = raw_buff.substr(0, pos);
+            raw_buff.erase(0, pos + 2);
+
+            PacketDecoder decoder(line);
+            
+            std::stringstream ss;
+            ss << "[IRC] Cmd: " << decoder.getCommand() << " | Params: " << decoder.getParams().size();
+            tooling::PrettyLog(LOG_INFO, ss.str());
+
+            executeCommand(client_fd, decoder);
+        }
+    }
+}
+
+void Server::executeCommand(int client_fd, const PacketDecoder& decoder) {
+    const std::string& cmd = decoder.getCommand();
+    Session& session = this->_sessions[client_fd];
+
+    if (cmd == "PASS") {
+        if (!decoder.getParams().empty()) {
+            session.setPassDone();
+            tooling::PrettyLog(LOG_INFO, "[IRC] PASS command received.");
+        }
+    } 
+    else if (cmd == "NICK") {
+        if (decoder.getParams().empty()) return;
+        std::string new_nick = decoder.getParams()[0];
+
+        for (std::map<int, Session>::iterator it = _sessions.begin(); it != _sessions.end(); ++it) {
+            if (it->second.getNick() == new_nick) {
+                std::string err = ":" + _metadata._servername + " 433 * " + new_nick + " :Nickname is already in use\r\n";
+                send(client_fd, err.c_str(), err.length(), 0);
+                return;
+            }
+        }
+
+        session.setNick(new_nick);
+        session.setNickDone();
+        tooling::PrettyLog(LOG_INFO, "[IRC] NICK set to: " + new_nick);
+    } 
+    else if (cmd == "USER") {
+        if (decoder.getParams().size() < 4) return;
+        session.setUser(decoder.getParams()[0], decoder.getParams()[3]);
+        session.setUserDone();
+        tooling::PrettyLog(LOG_INFO, "[IRC] USER command received.");
+    } 
+    else if (cmd == "PING") {
+        std::string response = "PONG :" + (decoder.getParams().empty() ? _metadata._servername : decoder.getParams()[0]) + "\r\n";
+        send(client_fd, response.c_str(), response.length(), 0);
+        return;
+    } 
+    else {
+        if (!session.isRegistered()) {
+            std::string err = ":" + _metadata._servername + " 451 :You have not registered\r\n";
+            send(client_fd, err.c_str(), err.length(), 0);
+            return;
+        }
+
+        if (cmd == "PRIVMSG") {
+            tooling::PrettyLog(LOG_SUCCESS, "[IRC] PRIVMSG received.");
+        }
+    }
+
+    if (session.isRegistered() && session.getBuffer().find("WELCOME_SENT") == std::string::npos) {
+        std::string nick = session.getNick();
+        std::string welcome = ":" + _metadata._servername + " 001 " + nick + " :Welcome to the Internet Relay Network " + nick + "\r\n" +
+                              ":" + _metadata._servername + " 002 " + nick + " :Your host is " + _metadata._servername + ", running version 1.0\r\n" +
+                              ":" + _metadata._servername + " 003 " + nick + " :This server was created 2026\r\n" +
+                              ":" + _metadata._servername + " 004 " + nick + " " + _metadata._servername + " 1.0 o o\r\n";
+        send(client_fd, welcome.c_str(), welcome.length(), 0);
+        tooling::PrettyLog(LOG_SUCCESS, "[IRC] Sent welcome burst to " + nick);
     }
 }
 

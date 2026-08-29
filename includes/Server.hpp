@@ -11,6 +11,7 @@
 #include "../includes/Tooling.hpp"
 #include "../includes/Session.hpp"
 #include "../includes/MasterControlFlags.hpp"
+#include "../includes/PacketDecoder.hpp"
 
 
 class Server{
@@ -48,6 +49,7 @@ class Server{
         void handleNewConnection();
         void handleClientData(size_t &i);
 
+        void executeCommand(int client_fd, const PacketDecoder& decoder);
     public:
         Server();
         ~Server();

@@ -3,7 +3,7 @@ NAME = server
 PROGRAM = c++
 PROGRAMFLAGS = -Wall -Wextra -Werror -std=c++98 -g3
 
-SRCS = src/main.cpp src/Server.cpp src/tooling.cpp src/Session.cpp
+SRCS = src/main.cpp src/Server.cpp src/tooling.cpp src/Session.cpp src/PacketDecoder.cpp
 OBJS = $(SRCS:.cpp=.o)
 
 all: $(NAME)
@@ -11,7 +11,7 @@ all: $(NAME)
 $(NAME): $(OBJS)
 	$(PROGRAM) $(PROGRAMFLAGS) $(OBJS) -o $(NAME)
 
-%.o: %.cpp ./includes/Server.hpp
+%.o: %.cpp ./includes/Server.hpp ./includes/MasterControlFlags.hpp ./includes/PacketDecoder.hpp ./includes/Session.hpp ./includes/Tooling.hpp
 	$(PROGRAM) $(PROGRAMFLAGS) -c $< -o $@
 
 clean:

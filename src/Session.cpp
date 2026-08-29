@@ -17,7 +17,7 @@ void Session::setUserDone() {
 }
 
 bool Session::isRegistered() const {
-    return _reg_flags.count() == TOTAL_FLAGS;
+    return _reg_flags.count() == PassCondition;
 }
 
 std::string& Session::getBuffer() {

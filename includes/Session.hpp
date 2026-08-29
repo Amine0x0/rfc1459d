@@ -11,9 +11,13 @@ class Session {
         static const size_t IDX_PASS = 0;
         static const size_t IDX_NICK = 1;
         static const size_t IDX_USER = 2;
-        static const size_t TOTAL_FLAGS = 3;
+        static const size_t PassCondition = 3;
 
-        std::bitset<TOTAL_FLAGS> _reg_flags;
+        std::string _nickname;
+        std::string _username;
+        std::string _realname;
+
+        std::bitset<PassCondition> _reg_flags;
 
     public:
         Session();
@@ -27,6 +31,11 @@ class Session {
         std::string& getBuffer();
         void appendBuffer(const std::string& data);
         void clearBuffer();
+
+        void setNick(const std::string& nick) { _nickname = nick; }
+        const std::string& getNick() const { return _nickname; }
+        void setUser(const std::string& user, const std::string& real) { _username = user; _realname = real; }
+        const std::string& getUser() const { return _username; }
 };
 
 #endif
