@@ -106,7 +106,7 @@ void Server::ServerLog(const Server::ServerMsg msg){
             #endif
             break;
         case Server::RUNNING_MSG:
-            tooling::PrettyLog(LOG_SUCCESS, "[IRC] Server is running...");
+            tooling::PrettyLog(LOG_SUCCESS, "[IRC] Server is listening...");
             #if DEV_MODE
                 ServerStatsDbg();
             #endif
