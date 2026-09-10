@@ -3,6 +3,7 @@
 
 #include <iostream>
 #include <string>
+#include <vector>
 
 struct Color {
     static const char* const reset;
@@ -10,6 +11,7 @@ struct Color {
     static const char* const green;
     static const char* const yellow;
     static const char* const purple;
+    static const char* const cyan;
 };
 
 enum LogType {
@@ -21,6 +23,13 @@ enum LogType {
 
 namespace tooling {
     void PrettyLog(const LogType type, const std::string& msg);
+
+    std::string toLower(const std::string& text);
+    std::string toUpper(const std::string& text);
+
+    std::string toString(size_t value);
+
+    std::vector<std::string> split(const std::string& text, char separator);
 }
 
 std::string getCurrentTimestamp();

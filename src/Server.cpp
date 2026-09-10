@@ -1,17 +1,21 @@
 #include "../includes/Server.hpp"
 #include "../includes/Tooling.hpp"
+#include "../includes/Replies.hpp"
+#include "../includes/Signals.hpp"
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <arpa/inet.h>
 #include <fcntl.h>
 #include <unistd.h>
 
-Server::Server() {
+Server::Server(int port, const std::string& password) {
     PrintAsciiBanner();
     this->_metadata.start_time = std::time(NULL);
-    this->_metadata.port = 6667;
+    this->_metadata.port = port;
     this->_metadata._active_connections = 0;
-    this->_metadata._servername = "DebugServer";
+    this->_metadata._servername = __ServerName;
     this->_listen_fd = -1;
+    this->_password = password;
 
     _function_pool.push_back(&Server::setupSocket);
     _function_pool.push_back(&Server::setupSocketOptions);
@@ -20,7 +24,10 @@ Server::Server() {
     _function_pool.push_back(&Server::setupListen);
     _function_pool.push_back(&Server::setupPoll);
 
-    if (runFunctionPool()) {
+    registerCommands();
+
+    this->_is_ready = runFunctionPool();
+    if (this->_is_ready) {
         ServerLog(Server::INIT_MSG);
     } else {
         tooling::PrettyLog(LOG_ERROR, "[IRC] Fatal: Server initialization failed.");
@@ -34,6 +41,10 @@ Server::~Server(){
         }
     }
     ServerLog(Server::DESTRUCTION_MSG);
+}
+
+bool Server::isReady() const {
+    return this->_is_ready;
 }
 
 bool Server::setupSocket() {
@@ -94,6 +105,28 @@ bool Server::runFunctionPool() {
     return true;
 }
 
+void Server::registerCommands() {
+    tooling::PrettyLog(LOG_INFO, "registering command pool");
+
+    _command_pool["PASS"] = &Server::cmdPass;
+    _command_pool["NICK"] = &Server::cmdNick;
+    _command_pool["USER"] = &Server::cmdUser;
+    _command_pool["QUIT"] = &Server::cmdQuit;
+    _command_pool["PING"] = &Server::cmdPing;
+    _command_pool["PONG"] = &Server::cmdPong;
+    _command_pool["CAP"] = &Server::cmdCap;
+
+    _command_pool["PRIVMSG"] = &Server::cmdPrivmsg;
+    _command_pool["NOTICE"] = &Server::cmdNotice;
+
+    _command_pool["JOIN"] = &Server::cmdJoin;
+    _command_pool["PART"] = &Server::cmdPart;
+    _command_pool["TOPIC"] = &Server::cmdTopic;
+    _command_pool["INVITE"] = &Server::cmdInvite;
+    _command_pool["KICK"] = &Server::cmdKick;
+    _command_pool["MODE"] = &Server::cmdMode;
+}
+
 void Server::ServerLog(const Server::ServerMsg msg){
     switch(msg){
         case Server::INIT_MSG:
@@ -120,7 +153,7 @@ void Server::ServerLog(const Server::ServerMsg msg){
 Server::Metadata Server::run(){
     ServerLog(Server::RUNNING_MSG);
 
-    while (true) {
+    while (!signals::stopRequested()) {
         int activity = poll(&this->_fds[0], this->_fds.size(), -1);
 
         if (activity < 0) {
@@ -129,15 +162,32 @@ Server::Metadata Server::run(){
 
         if (activity == 0) continue;
 
-        for (size_t i = 0; i < this->_fds.size(); ++i) {
-            if (this->_fds[i].revents & POLLIN) {
-                if (this->_fds[i].fd == this->_listen_fd) {
+        size_t polled_count = this->_fds.size();
+        for (size_t i = 0; i < polled_count; ++i) {
+            const int event_fd = this->_fds[i].fd;
+            const short revents = this->_fds[i].revents;
+
+            if (revents == 0) continue;
+
+            if (event_fd == this->_listen_fd) {
+                if (revents & POLLIN) {
                     handleNewConnection();
-                } else {
-                    handleClientData(i);
                 }
+                continue;
+            }
+
+            if (revents & POLLIN) {
+                handleClientData(event_fd);
+            }
+            if (revents & POLLOUT) {
+                flushClientOutput(event_fd);
+            }
+            if (revents & (POLLHUP | POLLERR | POLLNVAL)) {
+                getSession(event_fd).markForDisconnect();
             }
         }
+
+        reapClosedSessions();
     }
 
     this->_metadata._active_connections = this->_sessions.size();
@@ -159,103 +209,78 @@ void Server::handleNewConnection() {
         this->_fds.push_back(client_pfd);
         
         this->_sessions[client_fd] = Session();
+        this->_sessions[client_fd].setHostname(inet_ntoa(client_addr.sin_addr));
         tooling::PrettyLog(LOG_SUCCESS, "[IRC] New client connected.");
     }
 }
 
-void Server::handleClientData(size_t &i) {
-    int client_fd = this->_fds[i].fd;
-    char buffer[512];
+void Server::handleClientData(int client_fd) {
+    char buffer[__ReadBufferSize];
     
     int bytes_read = recv(client_fd, buffer, sizeof(buffer) - 1, 0);
 
     if (bytes_read <= 0) {
-        close(client_fd);
-        this->_sessions.erase(client_fd);
-        this->_fds.erase(this->_fds.begin() + i);
-        --i;
-        tooling::PrettyLog(LOG_INFO, "[IRC] Client disconnected.");
-    } else {
-        buffer[bytes_read] = '\0';
-        
-        Session& session = this->_sessions[client_fd];
-        session.appendBuffer(buffer);
+        getSession(client_fd).markForDisconnect();
+        return;
+    }
 
-        std::string& raw_buff = session.getBuffer();
-        size_t pos;
-        while ((pos = raw_buff.find("\r\n")) != std::string::npos) {
-            std::string line = raw_buff.substr(0, pos);
-            raw_buff.erase(0, pos + 2);
+    buffer[bytes_read] = '\0';
 
-            PacketDecoder decoder(line);
-            
-            std::stringstream ss;
-            ss << "[IRC] Cmd: " << decoder.getCommand() << " | Params: " << decoder.getParams().size();
-            tooling::PrettyLog(LOG_INFO, ss.str());
+    Session& session = getSession(client_fd);
+    session.appendBuffer(buffer);
 
-            executeCommand(client_fd, decoder);
+    std::string& raw_buff = session.getBuffer();
+    size_t pos;
+    while ((pos = raw_buff.find('\n')) != std::string::npos) {
+        std::string line = raw_buff.substr(0, pos);
+        raw_buff.erase(0, pos + 1);
+
+        if (!line.empty() && line[line.length() - 1] == '\r') {
+            line.erase(line.length() - 1);
         }
+        if (line.empty()) continue;
+
+        PacketDecoder decoder(line);
+
+        std::stringstream ss;
+        ss << "[IRC] Cmd: " << decoder.getCommand() << " | Params: " << decoder.getParams().size();
+        tooling::PrettyLog(LOG_INFO, ss.str());
+
+        executeCommand(client_fd, decoder);
+
+        if (session.shouldDisconnect()) break;
+    }
+
+    if (raw_buff.length() > __MaxPendingInput) {
+        queueMessage(client_fd, replies::error("Request too long"));
+        session.markForDisconnect();
     }
 }
 
 void Server::executeCommand(int client_fd, const PacketDecoder& decoder) {
-    const std::string& cmd = decoder.getCommand();
-    Session& session = this->_sessions[client_fd];
+    if (decoder.getCommand().empty()) return;
 
-    if (cmd == "PASS") {
-        if (!decoder.getParams().empty()) {
-            session.setPassDone();
-            tooling::PrettyLog(LOG_INFO, "[IRC] PASS command received.");
-        }
-    } 
-    else if (cmd == "NICK") {
-        if (decoder.getParams().empty()) return;
-        std::string new_nick = decoder.getParams()[0];
+    const std::string command = tooling::toUpper(decoder.getCommand());
+    Session& session = getSession(client_fd);
 
-        for (std::map<int, Session>::iterator it = _sessions.begin(); it != _sessions.end(); ++it) {
-            if (it->second.getNick() == new_nick) {
-                std::string err = ":" + _metadata._servername + " 433 * " + new_nick + " :Nickname is already in use\r\n";
-                send(client_fd, err.c_str(), err.length(), 0);
-                return;
-            }
-        }
-
-        session.setNick(new_nick);
-        session.setNickDone();
-        tooling::PrettyLog(LOG_INFO, "[IRC] NICK set to: " + new_nick);
-    } 
-    else if (cmd == "USER") {
-        if (decoder.getParams().size() < 4) return;
-        session.setUser(decoder.getParams()[0], decoder.getParams()[3]);
-        session.setUserDone();
-        tooling::PrettyLog(LOG_INFO, "[IRC] USER command received.");
-    } 
-    else if (cmd == "PING") {
-        std::string response = "PONG :" + (decoder.getParams().empty() ? _metadata._servername : decoder.getParams()[0]) + "\r\n";
-        send(client_fd, response.c_str(), response.length(), 0);
+    std::map<std::string, CommandRoutine>::const_iterator entry = _command_pool.find(command);
+    if (entry == _command_pool.end()) {
+        queueMessage(client_fd, replies::unknownCommand(getServerName(), session.getNick(), command));
         return;
-    } 
-    else {
-        if (!session.isRegistered()) {
-            std::string err = ":" + _metadata._servername + " 451 :You have not registered\r\n";
-            send(client_fd, err.c_str(), err.length(), 0);
-            return;
-        }
-
-        if (cmd == "PRIVMSG") {
-            tooling::PrettyLog(LOG_SUCCESS, "[IRC] PRIVMSG received.");
-        }
     }
 
-    if (session.isRegistered() && session.getBuffer().find("WELCOME_SENT") == std::string::npos) {
-        std::string nick = session.getNick();
-        std::string welcome = ":" + _metadata._servername + " 001 " + nick + " :Welcome to the Internet Relay Network " + nick + "\r\n" +
-                              ":" + _metadata._servername + " 002 " + nick + " :Your host is " + _metadata._servername + ", running version 1.0\r\n" +
-                              ":" + _metadata._servername + " 003 " + nick + " :This server was created 2026\r\n" +
-                              ":" + _metadata._servername + " 004 " + nick + " " + _metadata._servername + " 1.0 o o\r\n";
-        send(client_fd, welcome.c_str(), welcome.length(), 0);
-        tooling::PrettyLog(LOG_SUCCESS, "[IRC] Sent welcome burst to " + nick);
+    if (requiresRegistration(command) && !session.isRegistered()) {
+        queueMessage(client_fd, replies::notRegistered(getServerName(), session.getNick()));
+        return;
     }
+
+    (this->*(entry->second))(client_fd, decoder);
+}
+
+bool Server::requiresRegistration(const std::string& command) const {
+    return !(command == "PASS" || command == "NICK" || command == "USER" ||
+             command == "QUIT" || command == "PING" || command == "PONG" ||
+             command == "CAP");
 }
 
 #if DEV_MODE
