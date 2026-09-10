@@ -23,7 +23,6 @@ enum LogType {
 
 namespace tooling {
     void PrettyLog(const LogType type, const std::string& msg);
-
     std::string toLower(const std::string& text);
     std::string toUpper(const std::string& text);
 

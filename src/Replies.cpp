@@ -3,7 +3,6 @@
 
 namespace {
 
-
     std::string numeric(const std::string& server, const std::string& code,
                         const std::string& nick, const std::string& middle,
                         const std::string& text) {
@@ -30,7 +29,6 @@ namespace {
 
 }
 
-
 std::string replies::welcome(const std::string& server, const std::string& nick) {
     return numeric(server, "001", nick, "",
                    "Welcome to the Internet Relay Network " + nick);
@@ -50,7 +48,6 @@ std::string replies::myInfo(const std::string& server, const std::string& nick) 
            " " + __UserModes + " " + __ChannelModes + "\r\n";
 }
 
-// --- registration burst -----------------------------------------------------
 std::string replies::noMotd(const std::string& server, const std::string& nick) {
     return numeric(server, "422", nick, "", "MOTD File is missing");
 }

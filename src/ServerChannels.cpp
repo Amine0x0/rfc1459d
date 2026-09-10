@@ -2,6 +2,7 @@
 #include "../includes/Replies.hpp"
 
 namespace {
+
     bool isValidChannelName(const std::string& name) {
         if (name.length() < 2 || (name[0] != '#' && name[0] != '&')) {
             return false;
@@ -70,7 +71,6 @@ void Server::joinChannel(int client_fd, const std::string& name, const std::stri
     sendChannelEntry(client_fd, *channel);
 }
 
-// The topic and the member list a client expects right after joining.
 void Server::sendChannelEntry(int client_fd, const Channel& channel) {
     Session& session = getSession(client_fd);
 
@@ -147,7 +147,6 @@ void Server::cmdTopic(int client_fd, const PacketDecoder& decoder) {
         return;
     }
 
-    // Without a second parameter TOPIC only asks for the current topic.
     if (decoder.getParams().size() < 2) {
         if (channel->hasTopic()) {
             queueMessage(client_fd, replies::topic(getServerName(), session.getNick(),

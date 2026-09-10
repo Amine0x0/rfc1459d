@@ -138,13 +138,16 @@ void Server::cmdPing(int client_fd, const PacketDecoder& decoder) {
     queueMessage(client_fd, replies::pong(getServerName(), token));
 }
 
+
 void Server::cmdPong(int, const PacketDecoder&) {}
+
 
 void Server::cmdCap(int client_fd, const PacketDecoder& decoder) {
     if (!decoder.getParams().empty() && tooling::toUpper(decoder.getParams()[0]) == "LS") {
         queueMessage(client_fd, replies::capabilityList(getServerName()));
     }
 }
+
 
 void Server::removeSessionFromChannels(int client_fd, const std::string& quit_reason) {
     Session& session = getSession(client_fd);

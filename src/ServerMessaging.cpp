@@ -9,7 +9,6 @@ void Server::cmdNotice(int client_fd, const PacketDecoder& decoder) {
     deliverMessage(client_fd, decoder, true);
 }
 
-
 void Server::deliverMessage(int client_fd, const PacketDecoder& decoder, bool is_notice) {
     Session& sender = getSession(client_fd);
     const std::vector<std::string>& params = decoder.getParams();

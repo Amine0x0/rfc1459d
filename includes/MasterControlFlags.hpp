@@ -15,7 +15,6 @@ const std::string __ChannelModes = "itkol";
 const size_t __MaxNickLength = 30;
 const size_t __ReadBufferSize = 4096;
 
-
 const size_t __MaxPendingInput = 8192;
 
 #endif
