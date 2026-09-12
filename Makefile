@@ -1,7 +1,7 @@
 NAME = ircserv
 
 PROGRAM = c++
-PROGRAMFLAGS = -Wall -Wextra -Werror -std=c++98 -g3
+PROGRAMFLAGS = -Wall -Wextra -Werror -std=c++98
 
 SRCS = src/main.cpp \
        src/Server.cpp \

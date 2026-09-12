@@ -3,17 +3,8 @@
 
 #include <string>
 
-/*
-** Every helper returns one complete IRC line, already terminated by "\r\n"
-** and ready to be queued on a client socket.
-**
-** "server" is the server name used as message source, "nick" is the nickname
-** of the client the numeric is addressed to, and "mask" is the full
-** "nickname!username@host" source of a message relayed between clients.
-*/
 namespace replies {
 
-    // --- registration burst -------------------------------------------------
     std::string welcome(const std::string& server, const std::string& nick);
     std::string yourHost(const std::string& server, const std::string& nick);
     std::string created(const std::string& server, const std::string& nick);
@@ -21,7 +12,6 @@ namespace replies {
     std::string noMotd(const std::string& server, const std::string& nick);
     std::string userModeIs(const std::string& server, const std::string& nick);
 
-    // --- channel information ------------------------------------------------
     std::string channelModeIs(const std::string& server, const std::string& nick,
                               const std::string& channel, const std::string& modes);
     std::string inviting(const std::string& server, const std::string& nick,
@@ -35,7 +25,6 @@ namespace replies {
     std::string endOfNames(const std::string& server, const std::string& nick,
                            const std::string& channel);
 
-    // --- errors -------------------------------------------------------------
     std::string noSuchNick(const std::string& server, const std::string& nick,
                            const std::string& target);
     std::string noSuchChannel(const std::string& server, const std::string& nick,
@@ -77,7 +66,6 @@ namespace replies {
                                   const std::string& channel);
     std::string usersDontMatch(const std::string& server, const std::string& nick);
 
-    // --- messages relayed between clients -----------------------------------
     std::string join(const std::string& mask, const std::string& channel);
     std::string part(const std::string& mask, const std::string& channel,
                      const std::string& reason);
@@ -96,7 +84,6 @@ namespace replies {
     std::string modeChanged(const std::string& mask, const std::string& channel,
                             const std::string& changes);
 
-    // --- server side messages -----------------------------------------------
     std::string pong(const std::string& server, const std::string& token);
     std::string capabilityList(const std::string& server);
     std::string error(const std::string& reason);

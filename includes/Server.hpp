@@ -15,7 +15,6 @@
 #include "../includes/MasterControlFlags.hpp"
 #include "../includes/PacketDecoder.hpp"
 
-
 class Server{
     private:
         enum ServerMsg{

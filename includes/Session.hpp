@@ -4,7 +4,6 @@
 #include <string>
 #include <bitset>
 
-
 class Session {
     private:
         std::string _raw_buffer;
@@ -45,12 +44,9 @@ class Session {
         void queueOutput(const std::string& data);
         bool hasPendingOutput() const;
 
-        // The welcome burst is sent exactly once, when PASS, NICK and USER are done.
         void markWelcomeSent();
         bool isWelcomeSent() const;
 
-        // The socket is closed by the server loop only once everything queued
-        // for this client has been written out.
         void markForDisconnect();
         bool shouldDisconnect() const;
 
@@ -61,7 +57,6 @@ class Session {
         void setHostname(const std::string& host) { _hostname = host; }
         const std::string& getHostname() const { return _hostname; }
 
-        // The "nickname!username@host" source carried by every relayed message.
         std::string getMask() const;
 };
 

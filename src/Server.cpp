@@ -216,11 +216,13 @@ void Server::handleNewConnection() {
 
 void Server::handleClientData(int client_fd) {
     char buffer[__ReadBufferSize];
-    
     int bytes_read = recv(client_fd, buffer, sizeof(buffer) - 1, 0);
-
-    if (bytes_read <= 0) {
+    if (bytes_read == 0) {
         getSession(client_fd).markForDisconnect();
+        return;
+    }
+
+    if (bytes_read < 0) {
         return;
     }
 

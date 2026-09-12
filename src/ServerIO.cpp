@@ -85,7 +85,6 @@ void Server::queueToPeers(int client_fd, const std::string& message, bool includ
     }
 }
 
-
 void Server::flushClientOutput(int client_fd) {
     Session& session = getSession(client_fd);
     std::string& pending = session.getOutput();
@@ -93,12 +92,14 @@ void Server::flushClientOutput(int client_fd) {
     if (!pending.empty()) {
         int bytes_sent = send(client_fd, pending.c_str(), pending.length(), 0);
 
-        if (bytes_sent <= 0) {
-            pending.clear();
+        if (bytes_sent > 0) {
+            pending.erase(0, bytes_sent);
+        } else if (bytes_sent == 0) {
             session.markForDisconnect();
             return;
+        } else {
+            return;
         }
-        pending.erase(0, bytes_sent);
     }
 
     if (pending.empty()) {

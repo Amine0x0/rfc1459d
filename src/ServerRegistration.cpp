@@ -127,7 +127,6 @@ void Server::completeRegistration(int client_fd) {
 void Server::cmdQuit(int client_fd, const PacketDecoder& decoder) {
     const std::string reason = decoder.getParams().empty() ? "Client Quit" : decoder.getParams()[0];
 
-    removeSessionFromChannels(client_fd, reason);
     queueMessage(client_fd, replies::error("Closing link: " + reason));
     getSession(client_fd).markForDisconnect();
 }
