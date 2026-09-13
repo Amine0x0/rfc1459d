@@ -4,7 +4,7 @@
 #include <string>
 #include <cstddef>
 
-#define DEV_MODE 0
+#define DEV_MODE 1
 
 const std::string __ServerName = "DebugServer";
 const std::string __ServerVersion = "1.0";

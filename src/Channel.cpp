@@ -20,6 +20,10 @@ void Channel::removeMember(int client_fd) {
     _members.erase(client_fd);
     _operators.erase(client_fd);
     _invited.erase(client_fd);
+
+    if (_operators.empty() && !_members.empty()) {
+        _operators.insert(*_members.begin());
+    }
 }
 
 bool Channel::isMember(int client_fd) const {

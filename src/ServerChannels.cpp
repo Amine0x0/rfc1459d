@@ -121,10 +121,22 @@ void Server::cmdPart(int client_fd, const PacketDecoder& decoder) {
         }
 
         queueToChannel(*channel, replies::part(session.getMask(), channel->getName(), reason), -1);
+        
+        bool were_ops = channel->isOperator(client_fd);
         channel->removeMember(client_fd);
 
         if (channel->isEmpty()) {
             _channels.erase(tooling::toLower(channel->getName()));
+        } else if (were_ops) {
+            const std::set<int>& members = channel->getMembers();
+            for (std::set<int>::const_iterator it = members.begin(); it != members.end(); ++it) {
+                if (channel->isOperator(*it)) {
+                    std::string new_op_nick = getSession(*it).getNick();
+                    std::string mode_msg = ":" + getServerName() + " MODE " + channel->getName() + " +o " + new_op_nick + "\r\n";
+                    queueToChannel(*channel, mode_msg, -1);
+                    break;
+                }
+            }
         }
     }
 }
@@ -243,13 +255,27 @@ void Server::cmdKick(int client_fd, const PacketDecoder& decoder) {
         }
         if (!channel->isMember(target_fd)) {
             queueMessage(client_fd, replies::userNotInChannel(getServerName(), session.getNick(),
-                                                              targets[i], channel->getName()));
+                targets[i], channel->getName()));
             continue;
         }
 
         queueToChannel(*channel, replies::kick(session.getMask(), channel->getName(),
                                                getSession(target_fd).getNick(), comment), -1);
+        
+        bool were_ops = channel->isOperator(target_fd);
         channel->removeMember(target_fd);
+
+        if (!channel->isEmpty() && were_ops) {
+            const std::set<int>& members = channel->getMembers();
+            for (std::set<int>::const_iterator it = members.begin(); it != members.end(); ++it) {
+                if (channel->isOperator(*it)) {
+                    std::string new_op_nick = getSession(*it).getNick();
+                    std::string mode_msg = ":" + getServerName() + " MODE " + channel->getName() + " +o " + new_op_nick + "\r\n";
+                    queueToChannel(*channel, mode_msg, -1);
+                    break;
+                }
+            }
+        }
     }
 
     if (channel->isEmpty()) {
