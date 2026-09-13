@@ -39,8 +39,16 @@ std::string replies::yourHost(const std::string& server, const std::string& nick
                    "Your host is " + server + ", running version " + __ServerVersion);
 }
 
-std::string replies::created(const std::string& server, const std::string& nick) {
-    return numeric(server, "003", nick, "", "This server was created at boot time");
+std::string replies::created(const std::string& server, const std::string& nick,
+                            std::time_t created_at) {
+    const char* raw_time = std::ctime(&created_at);
+    const std::string creation_time = raw_time == NULL ? "unknown time" : raw_time;
+    std::string text = creation_time;
+
+    if (!text.empty() && text[text.length() - 1] == '\n') {
+        text.erase(text.length() - 1);
+    }
+    return numeric(server, "003", nick, "", "This server was created " + text);
 }
 
 std::string replies::myInfo(const std::string& server, const std::string& nick) {
@@ -200,6 +208,19 @@ std::string replies::usersDontMatch(const std::string& server, const std::string
     return numeric(server, "502", nick, "", "Cannot change mode for other users");
 }
 
+std::string replies::whoReply(const std::string& server, const std::string& nick,
+                              const std::string& channel, const std::string& user,
+                              const std::string& host, const std::string& member_nick,
+                              const std::string& flags, const std::string& realname) {
+    return ":" + server + " 352 " + nick + " " + channel + " " + user + " " + host +
+           " " + server + " " + member_nick + " " + flags + " :0 " + realname + "\r\n";
+}
+
+std::string replies::endOfWho(const std::string& server, const std::string& nick,
+                              const std::string& target) {
+    return numeric(server, "315", nick, target, "End of /WHO list.");
+}
+
 
 std::string replies::join(const std::string& mask, const std::string& channel) {
     return relayed(mask, "JOIN", channel, "");
@@ -253,8 +274,21 @@ std::string replies::pong(const std::string& server, const std::string& token) {
     return ":" + server + " PONG " + server + " :" + token + "\r\n";
 }
 
-std::string replies::capabilityList(const std::string& server) {
-    return ":" + server + " CAP * LS :\r\n";
+std::string replies::capabilityList(const std::string& server, const std::string& nick) {
+    const std::string target = nick.empty() ? "*" : nick;
+    return ":" + server + " CAP " + target + " LS :\r\n";
+}
+
+std::string replies::capabilityAck(const std::string& server, const std::string& nick,
+                                   const std::string& capabilities) {
+    const std::string target = nick.empty() ? "*" : nick;
+    return ":" + server + " CAP " + target + " ACK :" + capabilities + "\r\n";
+}
+
+std::string replies::capabilityNak(const std::string& server, const std::string& nick,
+                                   const std::string& capabilities) {
+    const std::string target = nick.empty() ? "*" : nick;
+    return ":" + server + " CAP " + target + " NAK :" + capabilities + "\r\n";
 }
 
 std::string replies::error(const std::string& reason) {

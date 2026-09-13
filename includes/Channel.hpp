@@ -33,6 +33,7 @@ class Channel {
         void promoteOperator(int client_fd);
         void demoteOperator(int client_fd);
         bool isOperator(int client_fd) const;
+        bool hasOperators() const;
 
         void inviteMember(int client_fd);
         bool isInvited(int client_fd) const;

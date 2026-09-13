@@ -1,13 +1,15 @@
 #ifndef REPLIES_HPP
 #define REPLIES_HPP
 
+#include <ctime>
 #include <string>
 
 namespace replies {
 
     std::string welcome(const std::string& server, const std::string& nick);
     std::string yourHost(const std::string& server, const std::string& nick);
-    std::string created(const std::string& server, const std::string& nick);
+    std::string created(const std::string& server, const std::string& nick,
+                        std::time_t created_at);
     std::string myInfo(const std::string& server, const std::string& nick);
     std::string noMotd(const std::string& server, const std::string& nick);
     std::string userModeIs(const std::string& server, const std::string& nick);
@@ -65,6 +67,12 @@ namespace replies {
     std::string chanOpPrivsNeeded(const std::string& server, const std::string& nick,
                                   const std::string& channel);
     std::string usersDontMatch(const std::string& server, const std::string& nick);
+    std::string whoReply(const std::string& server, const std::string& nick,
+                         const std::string& channel, const std::string& user,
+                         const std::string& host, const std::string& member_nick,
+                         const std::string& flags, const std::string& realname);
+    std::string endOfWho(const std::string& server, const std::string& nick,
+                         const std::string& target);
 
     std::string join(const std::string& mask, const std::string& channel);
     std::string part(const std::string& mask, const std::string& channel,
@@ -85,7 +93,11 @@ namespace replies {
                             const std::string& changes);
 
     std::string pong(const std::string& server, const std::string& token);
-    std::string capabilityList(const std::string& server);
+    std::string capabilityList(const std::string& server, const std::string& nick);
+    std::string capabilityAck(const std::string& server, const std::string& nick,
+                              const std::string& capabilities);
+    std::string capabilityNak(const std::string& server, const std::string& nick,
+                              const std::string& capabilities);
     std::string error(const std::string& reason);
 }
 

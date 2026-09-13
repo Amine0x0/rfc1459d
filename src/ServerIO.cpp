@@ -46,6 +46,12 @@ void Server::queueMessage(int client_fd, const std::string& message) {
     if (session == _sessions.end()) {
         return;
     }
+    if (message.length() > __MaxPendingOutput ||
+        session->second.getOutput().length() > __MaxPendingOutput - message.length()) {
+        session->second.getOutput().clear();
+        session->second.markForDisconnect();
+        return;
+    }
     session->second.queueOutput(message);
 
     struct pollfd* entry = findPollEntry(client_fd);
@@ -95,6 +101,7 @@ void Server::flushClientOutput(int client_fd) {
         if (bytes_sent > 0) {
             pending.erase(0, bytes_sent);
         } else if (bytes_sent == 0) {
+            pending.clear();
             session.markForDisconnect();
             return;
         } else {

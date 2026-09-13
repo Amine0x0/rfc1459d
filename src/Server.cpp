@@ -35,10 +35,17 @@ Server::Server(int port, const std::string& password) {
 }
 
 Server::~Server(){
+    bool listen_fd_closed = false;
     for (size_t i = 0; i < this->_fds.size(); ++i) {
         if (this->_fds[i].fd >= 0) {
+            if (this->_fds[i].fd == this->_listen_fd) {
+                listen_fd_closed = true;
+            }
             close(this->_fds[i].fd);
         }
+    }
+    if (this->_listen_fd >= 0 && !listen_fd_closed) {
+        close(this->_listen_fd);
     }
     ServerLog(Server::DESTRUCTION_MSG);
 }
@@ -120,6 +127,7 @@ void Server::registerCommands() {
     _command_pool["NOTICE"] = &Server::cmdNotice;
 
     _command_pool["JOIN"] = &Server::cmdJoin;
+    _command_pool["WHO"] = &Server::cmdWho;
     _command_pool["PART"] = &Server::cmdPart;
     _command_pool["TOPIC"] = &Server::cmdTopic;
     _command_pool["INVITE"] = &Server::cmdInvite;
@@ -183,7 +191,9 @@ Server::Metadata Server::run(){
                 flushClientOutput(event_fd);
             }
             if (revents & (POLLHUP | POLLERR | POLLNVAL)) {
-                getSession(event_fd).markForDisconnect();
+                Session& session = getSession(event_fd);
+                session.getOutput().clear();
+                session.markForDisconnect();
             }
         }
 
@@ -200,7 +210,11 @@ void Server::handleNewConnection() {
     int client_fd = accept(this->_listen_fd, (struct sockaddr*)&client_addr, &client_len);
     
     if (client_fd >= 0) {
-        fcntl(client_fd, F_SETFL, O_NONBLOCK);
+        if (fcntl(client_fd, F_SETFL, O_NONBLOCK) < 0) {
+            close(client_fd);
+            tooling::PrettyLog(LOG_ERROR, "[IRC] Failed to enable nonblocking client socket.");
+            return;
+        }
         
         struct pollfd client_pfd;
         client_pfd.fd = client_fd;
@@ -287,8 +301,49 @@ bool Server::requiresRegistration(const std::string& command) const {
 
 #if DEV_MODE
 void Server::QuitServerDump() const{
-    tooling::PrettyLog(LOG_DEV,"[DEV]---dumping Server State before leaving---");
-    return ;
+    const time_t current_time = std::time(NULL);
+    const time_t current_uptime = current_time - this->_metadata.start_time;
+
+    tooling::PrettyLog(LOG_DEV, "[DEV] --- Server State before leaving ---");
+
+    std::stringstream summary;
+    summary << "port: " << this->_metadata.port
+            << ", uptime: " << current_uptime << " seconds"
+            << ", poll entries: " << this->_fds.size()
+            << ", sessions: " << this->_sessions.size()
+            << ", channels: " << this->_channels.size();
+    tooling::PrettyLog(LOG_DEV, summary.str());
+
+    for (std::map<int, Session>::const_iterator session = this->_sessions.begin();
+         session != this->_sessions.end(); ++session) {
+        std::stringstream session_info;
+        session_info << "session fd: " << session->first
+                     << ", nick: " << (session->second.getNick().empty()
+                         ? "<unregistered>" : session->second.getNick())
+                     << ", registered: "
+                     << (session->second.isRegistered() ? "yes" : "no")
+                     << ", pending output: "
+                     << (session->second.hasPendingOutput() ? "yes" : "no");
+        tooling::PrettyLog(LOG_DEV, session_info.str());
+    }
+
+    for (std::map<std::string, Channel>::const_iterator channel = this->_channels.begin();
+         channel != this->_channels.end(); ++channel) {
+        size_t operator_count = 0;
+        const std::set<int>& members = channel->second.getMembers();
+        for (std::set<int>::const_iterator member = members.begin();
+             member != members.end(); ++member) {
+            if (channel->second.isOperator(*member)) {
+                ++operator_count;
+            }
+        }
+
+        std::stringstream channel_info;
+        channel_info << "channel: " << channel->second.getName()
+                     << ", members: " << members.size()
+                     << ", operators: " << operator_count;
+        tooling::PrettyLog(LOG_DEV, channel_info.str());
+    }
 }
 
 void Server::ServerStatsDbg() const {

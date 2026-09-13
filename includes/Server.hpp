@@ -88,6 +88,7 @@ class Server{
         void deliverMessage(int client_fd, const PacketDecoder& decoder, bool is_notice);
 
         void cmdJoin(int client_fd, const PacketDecoder& decoder);
+        void cmdWho(int client_fd, const PacketDecoder& decoder);
         void cmdPart(int client_fd, const PacketDecoder& decoder);
         void cmdTopic(int client_fd, const PacketDecoder& decoder);
         void cmdInvite(int client_fd, const PacketDecoder& decoder);

@@ -104,9 +104,6 @@ void Server::completeRegistration(int client_fd) {
         return;
     }
     if (!session.isPassDone()) {
-        queueMessage(client_fd, replies::passwdMismatch(getServerName(), session.getNick()));
-        queueMessage(client_fd, replies::error("Password required"));
-        session.markForDisconnect();
         return;
     }
     if (session.isWelcomeSent()) {
@@ -116,7 +113,7 @@ void Server::completeRegistration(int client_fd) {
     const std::string& nick = session.getNick();
     queueMessage(client_fd, replies::welcome(getServerName(), nick));
     queueMessage(client_fd, replies::yourHost(getServerName(), nick));
-    queueMessage(client_fd, replies::created(getServerName(), nick));
+    queueMessage(client_fd, replies::created(getServerName(), nick, _metadata.start_time));
     queueMessage(client_fd, replies::myInfo(getServerName(), nick));
     queueMessage(client_fd, replies::noMotd(getServerName(), nick));
 
@@ -142,8 +139,19 @@ void Server::cmdPong(int, const PacketDecoder&) {}
 
 
 void Server::cmdCap(int client_fd, const PacketDecoder& decoder) {
-    if (!decoder.getParams().empty() && tooling::toUpper(decoder.getParams()[0]) == "LS") {
-        queueMessage(client_fd, replies::capabilityList(getServerName()));
+    if (decoder.getParams().empty()) {
+        return;
+    }
+
+    Session& session = getSession(client_fd);
+    const std::string& subcommand = decoder.getParams()[0];
+    const std::string upper_subcommand = tooling::toUpper(subcommand);
+
+    if (upper_subcommand == "LS") {
+        queueMessage(client_fd, replies::capabilityList(getServerName(), session.getNick()));
+    } else if (upper_subcommand == "REQ" && decoder.getParams().size() > 1) {
+        queueMessage(client_fd, replies::capabilityNak(getServerName(), session.getNick(),
+                                                       decoder.getParams()[1]));
     }
 }
 
@@ -157,11 +165,27 @@ void Server::removeSessionFromChannels(int client_fd, const std::string& quit_re
 
     std::map<std::string, Channel>::iterator it = _channels.begin();
     while (it != _channels.end()) {
+        #if DEV_MODE
+            if (it->second.isMember(client_fd)) {
+                tooling::PrettyLog(LOG_DEV, "[IRC] " + session.getNick() +
+                    " left channel " + it->second.getName() + " (QUIT)");
+            }
+        #endif
         it->second.removeMember(client_fd);
 
         if (it->second.isEmpty()) {
             std::map<std::string, Channel>::iterator empty_channel = it++;
             _channels.erase(empty_channel);
+        } else if (!it->second.hasOperators()) {
+            Channel& channel = it->second;
+            const int new_op_fd = *channel.getMembers().begin();
+            channel.promoteOperator(new_op_fd);
+
+            const std::string new_op_nick = getSession(new_op_fd).getNick();
+            const std::string mode_msg = ":" + getServerName() + " MODE " +
+                channel.getName() + " +o " + new_op_nick + "\r\n";
+            queueToChannel(channel, mode_msg, -1);
+            ++it;
         } else {
             ++it;
         }

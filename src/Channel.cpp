@@ -20,10 +20,6 @@ void Channel::removeMember(int client_fd) {
     _members.erase(client_fd);
     _operators.erase(client_fd);
     _invited.erase(client_fd);
-
-    if (_operators.empty() && !_members.empty()) {
-        _operators.insert(*_members.begin());
-    }
 }
 
 bool Channel::isMember(int client_fd) const {
@@ -77,6 +73,8 @@ const std::string& Channel::getKey() const { return _key; }
 void Channel::setUserLimit(size_t limit) { _user_limit = limit; }
 
 void Channel::clearUserLimit() { _user_limit = 0; }
+
+bool Channel::hasOperators() const { return !_operators.empty(); }
 
 bool Channel::hasUserLimit() const { return _user_limit > 0; }
 

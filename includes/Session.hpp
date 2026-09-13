@@ -54,6 +54,7 @@ class Session {
         const std::string& getNick() const { return _nickname; }
         void setUser(const std::string& user, const std::string& real) { _username = user; _realname = real; }
         const std::string& getUser() const { return _username; }
+        const std::string& getRealName() const { return _realname; }
         void setHostname(const std::string& host) { _hostname = host; }
         const std::string& getHostname() const { return _hostname; }
 
